@@ -1,0 +1,77 @@
+name: bank
+
+x-postgres: &postgres
+  image: postgres:17-alpine
+  restart: unless-stopped
+  networks: [bank-net]
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+    interval: 5s
+    timeout: 5s
+    retries: 10
+
+services:
+  postgres-auth:
+    <<: *postgres
+    container_name: postgres-auth
+    ports: ["5433:5432"]
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: ${AUTH_DB_USER}
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD}
+    volumes: [postgres-auth-data:/var/lib/postgresql/data]
+
+  postgres-account:
+    <<: *postgres
+    container_name: postgres-account
+    ports: ["5434:5432"]
+    environment:
+      POSTGRES_DB: account_db
+      POSTGRES_USER: ${ACCOUNT_DB_USER}
+      POSTGRES_PASSWORD: ${ACCOUNT_DB_PASSWORD}
+    volumes: [postgres-account-data:/var/lib/postgresql/data]
+
+  postgres-transfer:
+    <<: *postgres
+    container_name: postgres-transfer
+    ports: ["5435:5432"]
+    environment:
+      POSTGRES_DB: transfer_db
+      POSTGRES_USER: ${TRANSFER_DB_USER}
+      POSTGRES_PASSWORD: ${TRANSFER_DB_PASSWORD}
+    volumes: [postgres-transfer-data:/var/lib/postgresql/data]
+
+  postgres-notification:
+    <<: *postgres
+    container_name: postgres-notification
+    ports: ["5436:5432"]
+    environment:
+      POSTGRES_DB: notification_db
+      POSTGRES_USER: ${NOTIFICATION_DB_USER}
+      POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASSWORD}
+    volumes: [postgres-notification-data:/var/lib/postgresql/data]
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: redis
+    restart: unless-stopped
+    networks: [bank-net]
+    ports: ["6379:6379"]
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes: [redis-data:/data]
+
+volumes:
+  postgres-auth-data:
+  postgres-account-data:
+  postgres-transfer-data:
+  postgres-notification-data:
+  redis-data:
+
+networks:
+  bank-net:
+    name: bank-net
